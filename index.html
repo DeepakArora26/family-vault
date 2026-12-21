@@ -4,10 +4,10 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
 <title>FamilyVault</title>
-<link rel="manifest" href="manifest.webmanifest?v=30">
+<link rel="manifest" href="manifest.webmanifest?v=31">
 <meta name="theme-color" content="#090b10">
-<link rel="icon" type="image/png" href="favicon.png?v=30">
-<link rel="apple-touch-icon" href="icon-180.png?v=30">
+<link rel="icon" type="image/png" href="favicon.png?v=31">
+<link rel="apple-touch-icon" href="icon-180.png?v=31">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
@@ -556,17 +556,19 @@ body.light .btn-primary{
 .stat-info h3{font-size:1.5rem;font-weight:800;line-height:1.1}
 .stat-info p{font-size:.66rem;text-transform:uppercase;letter-spacing:.06em;font-weight:600;color:var(--text-muted);margin-top:3px}
 .member-avatar,.profile-avatar{border-radius:14px}
-/* Frosted floating mobile bottom pill nav (keeps exact Home / Search / + / Alerts / More) */
+/* Flush frosted mobile bottom bar (keeps exact Home / Search / + / Alerts / More, zero gap underneath) */
 @media(max-width:768px){
   .bnav{
-    left:12px;right:12px;bottom:calc(10px + env(safe-area-inset-bottom,0px));
-    border-radius:22px;border:1px solid var(--glass-border);
-    background:rgba(16,19,29,.90);backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px);
-    box-shadow:0 12px 34px rgba(0,0,0,.42);padding-bottom:0;
+    left:0;right:0;bottom:0;
+    border-radius:18px 18px 0 0;
+    border:none;border-top:1px solid var(--glass-border);
+    background:rgba(13,16,24,.97);backdrop-filter:blur(20px);-webkit-backdrop-filter:blur(20px);
+    box-shadow:0 -8px 28px rgba(0,0,0,.38);
+    padding-bottom:env(safe-area-inset-bottom,0px);
   }
   body.light .bnav{
-    background:rgba(255,255,255,.94);border-color:rgba(15,23,42,.10);
-    box-shadow:0 12px 32px rgba(15,23,42,.14);
+    background:rgba(255,255,255,.98);border-top-color:rgba(15,23,42,.10);
+    box-shadow:0 -8px 26px rgba(15,23,42,.10);
   }
   .bnav-in{padding:2px 6px}
   .bn{padding:10px 2px 9px}
@@ -578,7 +580,7 @@ body.light .btn-primary{
   }
   body.light .bn-add i{color:#fff}
   .bn-add:active i{transform:scale(.92)}
-  .page.active{padding-bottom:92px}
+  .page.active{padding-bottom:calc(88px + env(safe-area-inset-bottom,0px))}
   .member-body .tabs{
     background:rgba(12,15,23,.88);border-radius:13px;border:1px solid var(--glass-border);
   }
