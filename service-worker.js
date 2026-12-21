@@ -1,15 +1,15 @@
 // FamilyVault service worker — instant stale-while-revalidate app shell + asset + image caching
-const CACHE = 'familyvault-v25';
-const IMG_CACHE = 'familyvault-images-v25';
+const CACHE = 'familyvault-v26';
+const IMG_CACHE = 'familyvault-images-v26';
 const SHELL = [
   './',
   './index.html',
-  './manifest.webmanifest?v=25',
-  './icon-192.png?v=25',
-  './icon-512.png?v=25',
-  './icon-maskable-512.png?v=25',
-  './icon-180.png?v=25',
-  './favicon.png?v=25'
+  './manifest.webmanifest?v=26',
+  './icon-192.png?v=26',
+  './icon-512.png?v=26',
+  './icon-maskable-512.png?v=26',
+  './icon-180.png?v=26',
+  './favicon.png?v=26'
 ];
 
 self.addEventListener('install', function (e) {
