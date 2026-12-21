@@ -1,15 +1,15 @@
 // FamilyVault service worker — offline app shell + asset + image caching
-const CACHE = 'familyvault-v20';
-const IMG_CACHE = 'familyvault-images-v20';
+const CACHE = 'familyvault-v21';
+const IMG_CACHE = 'familyvault-images-v21';
 const SHELL = [
   './',
   './index.html',
-  './manifest.webmanifest?v=20',
-  './icon-192.png?v=20',
-  './icon-512.png?v=20',
-  './icon-maskable-512.png?v=20',
-  './icon-180.png?v=20',
-  './favicon.png?v=20'
+  './manifest.webmanifest?v=21',
+  './icon-192.png?v=21',
+  './icon-512.png?v=21',
+  './icon-maskable-512.png?v=21',
+  './icon-180.png?v=21',
+  './favicon.png?v=21'
 ];
 
 self.addEventListener('install', function (e) {
