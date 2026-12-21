@@ -4,17 +4,17 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
 <title>FamilyVault</title>
-<link rel="manifest" href="manifest.webmanifest?v=24">
-<meta name="theme-color" content="#080912">
-<link rel="icon" type="image/png" href="favicon.png?v=24">
-<link rel="apple-touch-icon" href="icon-180.png?v=24">
+<link rel="manifest" href="manifest.webmanifest?v=25">
+<meta name="theme-color" content="#090b10">
+<link rel="icon" type="image/png" href="favicon.png?v=25">
+<link rel="apple-touch-icon" href="icon-180.png?v=25">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="FamilyVault">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap" rel="stylesheet">
 <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" rel="stylesheet" media="print" onload="this.media='all'">
 <noscript><link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" rel="stylesheet"></noscript>
 <style>
@@ -418,6 +418,166 @@ body.light .tab-skel::after,body.light .skel::after{background:linear-gradient(9
 .mpill:hover{border-color:var(--accent);color:var(--text)}
 .mpill.active{background:var(--accent);border-color:var(--accent);color:#fff}
 @media (prefers-reduced-motion:reduce){::view-transition-old(root),::view-transition-new(root){animation-duration:0.01ms!important}}
+/* ===================================================================
+   FINAL LOOK & FEEL: Obsidian (Dark) + Clinical (Light)
+   Pure visual & motion layer — zero feature or label changes.
+   =================================================================== */
+:root{
+  --bg:#090b10;
+  --glass:rgba(255,255,255,.04);
+  --glass-border:rgba(255,255,255,.085);
+  --glass-strong:rgba(16,19,29,.95);
+  --accent:#8b7cff;
+  --accent-glow:rgba(139,124,255,.32);
+  --accent2:#2ee5b5;
+  --danger:#ff5d7a;
+  --warning:#f5b74a;
+  --text:#f5f7fb;
+  --text-dim:#98a1b5;
+  --text-muted:#636c82;
+  --radius:18px;
+  --radius-sm:12px;
+  --radius-xs:9px;
+  --fv-spot:rgba(139,124,255,.13);
+  --fv-ease:cubic-bezier(.16,1,.3,1);
+  --fv-spring:cubic-bezier(.34,1.56,.64,1);
+  --shadow:0 14px 40px rgba(0,0,0,.44);
+  --shadow-sm:0 2px 10px rgba(0,0,0,.22);
+}
+body.light{
+  --bg:#f2f6fb;
+  --glass:rgba(255,255,255,.94);
+  --glass-border:rgba(15,23,42,.09);
+  --glass-strong:#ffffff;
+  --accent:#2563eb;
+  --accent-glow:rgba(37,99,235,.26);
+  --accent2:#0d9488;
+  --danger:#e11d48;
+  --warning:#d97706;
+  --text:#0c172a;
+  --text-dim:#475569;
+  --text-muted:#72829b;
+  --fv-spot:rgba(37,99,235,.06);
+  --shadow:0 10px 30px rgba(15,23,42,.08);
+  --shadow-sm:0 1px 4px rgba(15,23,42,.05);
+}
+/* Display typography + tabular numerals */
+h1,h2,h3,.logo,.hero-title,.stat-info h3,.chart-kpi-val,.dc-val{
+  font-family:'Plus Jakarta Sans','Inter',system-ui,-apple-system,sans-serif;
+  letter-spacing:-.025em;
+}
+.stat-info h3,.med-stock .num,.metric-val,.chart-kpi-val,.dc-val,.doc-table td{
+  font-variant-numeric:tabular-nums;
+}
+/* Subtle drifting aurora backdrop */
+.bg-animation{
+  background:
+    radial-gradient(52% 42% at 10% -6%,rgba(139,124,255,.18),transparent 62%),
+    radial-gradient(48% 40% at 96% 8%,rgba(46,229,181,.12),transparent 62%),
+    radial-gradient(44% 38% at 50% 106%,rgba(139,124,255,.08),transparent 62%);
+  animation:fvAuroraDrift 20s ease-in-out infinite alternate;
+}
+body.light .bg-animation{
+  opacity:1;
+  background:
+    radial-gradient(52% 42% at 8% -6%,rgba(37,99,235,.09),transparent 62%),
+    radial-gradient(46% 38% at 96% 8%,rgba(13,148,136,.08),transparent 62%),
+    radial-gradient(40% 34% at 50% 106%,rgba(37,99,235,.05),transparent 62%);
+}
+@keyframes fvAuroraDrift{0%{transform:translate3d(0,0,0) scale(1)}100%{transform:translate3d(18px,12px,0) scale(1.04)}}
+/* Header, sidebar & card elevation */
+.header{background:rgba(9,11,16,.84);border-bottom:1px solid var(--glass-border)}
+body.light .header{background:rgba(242,246,251,.90)}
+.sidebar{background:rgba(12,15,23,.96);border-right:1px solid var(--glass-border)}
+body.light .sidebar{background:rgba(255,255,255,.98)}
+.glass,.record-card,.med-card,.metric-mini,.sec-card,.followup-card{
+  transition:transform .28s var(--fv-ease),border-color .24s ease,box-shadow .28s ease,background .24s ease;
+}
+body.light .record-card,body.light .med-card,body.light .metric-mini,body.light .info-item,body.light .health-chip,body.light .att-thumb,body.light .file-drop,body.light .notif-item{
+  background:rgba(15,23,42,.03);
+  border-color:var(--glass-border);
+}
+body.light .tabs{background:rgba(15,23,42,.04);border-color:var(--glass-border)}
+body.light .sec-card{background:#fff;border-color:var(--glass-border);box-shadow:var(--shadow-sm)}
+body.light .sec-card:hover{background:#fff;border-color:rgba(37,99,235,.25);box-shadow:0 8px 24px rgba(15,23,42,.08)}
+/* Cursor-tracked spotlight sheen (card elements only — never touch .modal / .notif-panel!) */
+.stat-card.glass,.member-card.glass,.chart-card.glass,.login-card.glass{position:relative;overflow:hidden}
+.stat-card.glass::after,.member-card.glass::after,.chart-card.glass::after,.login-card.glass::after{
+  content:'';position:absolute;inset:0;pointer-events:none;opacity:0;transition:opacity .32s ease;border-radius:inherit;
+  background:radial-gradient(280px circle at var(--mx,50%) var(--my,50%),var(--fv-spot),transparent 58%);
+}
+@media(hover:hover) and (pointer:fine){
+  .stat-card.glass:hover,.member-card.glass:hover,.chart-card.glass:hover,.login-card.glass:hover{border-color:rgba(255,255,255,.15)}
+  body.light .stat-card.glass:hover,body.light .member-card.glass:hover,body.light .chart-card.glass:hover,body.light .login-card.glass:hover{border-color:rgba(37,99,235,.22)}
+  .stat-card.glass:hover::after,.member-card.glass:hover::after,.chart-card.glass:hover::after,.login-card.glass:hover::after{opacity:1}
+  .stat-card:hover,.member-card:hover{transform:translateY(-2px)}
+  .member-card{padding:18px 20px}
+}
+/* Ensure cards keep stacking context cleanly above spotlight pseudo-element */
+.stat-card.glass>*,.member-card.glass>*,.chart-card.glass>*,.login-card.glass>*{position:relative;z-index:1}
+/* Primary buttons & inputs */
+.btn-primary{
+  background:linear-gradient(135deg,var(--accent),#6366f1);
+  color:#fff;box-shadow:0 6px 18px var(--accent-glow);
+}
+body.light .btn-primary{
+  background:linear-gradient(135deg,#2563eb,#0d9488);
+  color:#fff;
+}
+.btn-primary:hover{transform:translateY(-1px);box-shadow:0 8px 24px var(--accent-glow)}
+.tab-btn.active{background:var(--accent);color:#fff;box-shadow:0 4px 14px var(--accent-glow)}
+.mpill.active{background:var(--accent);border-color:var(--accent);color:#fff;box-shadow:0 4px 12px var(--accent-glow)}
+.input-group input,.input-group select,.input-group textarea,.search-box input{
+  border-radius:11px;border-color:var(--glass-border);
+}
+/* Smooth entrance animations */
+.page.active{animation:fvPageIn .38s var(--fv-ease)}
+@keyframes fvPageIn{from{opacity:0;transform:translateY(10px) scale(.992)}to{opacity:1;transform:translateY(0) scale(1)}}
+.modal-overlay.active .modal{animation:fvModalIn .32s var(--fv-spring)}
+@keyframes fvModalIn{from{opacity:0;transform:translateY(12px) scale(.96)}to{opacity:1;transform:translateY(0) scale(1)}}
+.stat-card{border-radius:16px}
+.stat-info h3{font-size:1.5rem;font-weight:800;line-height:1.1}
+.stat-info p{font-size:.66rem;text-transform:uppercase;letter-spacing:.06em;font-weight:600;color:var(--text-muted);margin-top:3px}
+.member-avatar,.profile-avatar{border-radius:14px}
+/* Frosted floating mobile bottom pill nav (keeps exact Home / Search / + / Alerts / More) */
+@media(max-width:768px){
+  .bnav{
+    left:12px;right:12px;bottom:calc(10px + env(safe-area-inset-bottom,0px));
+    border-radius:22px;border:1px solid var(--glass-border);
+    background:rgba(16,19,29,.90);backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px);
+    box-shadow:0 12px 34px rgba(0,0,0,.42);padding-bottom:0;
+  }
+  body.light .bnav{
+    background:rgba(255,255,255,.94);border-color:rgba(15,23,42,.10);
+    box-shadow:0 12px 32px rgba(15,23,42,.14);
+  }
+  .bnav-in{padding:2px 6px}
+  .bn{padding:10px 2px 9px}
+  .bn-add i{
+    width:44px;height:44px;border-radius:15px;margin-top:-12px;
+    background:linear-gradient(135deg,var(--accent),var(--accent2));
+    color:#090b10;box-shadow:0 8px 22px var(--accent-glow);
+    transition:transform .24s var(--fv-spring);
+  }
+  body.light .bn-add i{color:#fff}
+  .bn-add:active i{transform:scale(.92)}
+  .page.active{padding-bottom:92px}
+  .member-body .tabs{
+    background:rgba(12,15,23,.88);border-radius:13px;border:1px solid var(--glass-border);
+  }
+  body.light .member-body .tabs{background:rgba(255,255,255,.94)}
+  /* Keep mobile cards crisp & fast (leave .modal / .notif-panel intact) */
+  .glass:not(.modal):not(.notif-panel){backdrop-filter:none;-webkit-backdrop-filter:none;background:rgba(18,21,31,.88)}
+  body.light .glass:not(.modal):not(.notif-panel){background:#ffffff;box-shadow:var(--shadow-sm)}
+  .stat-card.glass::after,.member-card.glass::after,.chart-card.glass::after,.login-card.glass::after{display:none}
+}
+@media(min-width:1024px){
+  .container{max-width:1280px}
+}
+@media(prefers-reduced-motion:reduce){
+  .bg-animation,.page.active,.modal-overlay.active .modal,.stagger>*{animation:none!important}
+  .glass,.stat-card,.member-card,.sec-card,.bn-add i{transition:none!important}
+}
 </style>
 </head>
 <body>
@@ -583,7 +743,7 @@ var _analyticsCharts={};
 function setChartRange(r){_chartRange=r;try{localStorage.setItem('fv_chart_range',r)}catch(e){}if(activeTab==='health'&&currentMember)renderTab()}
 function fvChartPalette(){
   var light=document.body.classList.contains('light');
-  return light?{light:true,text:'#0f172a',dim:'#475569',tick:'#64748b',grid:'rgba(15,23,42,.08)',tooltipBg:'rgba(255,255,255,.98)',tooltipBorder:'rgba(15,23,42,.12)',crosshair:'rgba(124,107,255,.45)',pointBorder:'#ffffff'}:{light:false,text:'#edecf7',dim:'#9695b4',tick:'#8f90ad',grid:'rgba(255,255,255,.06)',tooltipBg:'rgba(14,15,28,.96)',tooltipBorder:'rgba(255,255,255,.14)',crosshair:'rgba(124,107,255,.40)',pointBorder:'#121324'};
+  return light?{light:true,text:'#0c172a',dim:'#475569',tick:'#64748b',grid:'rgba(15,23,42,.08)',tooltipBg:'rgba(255,255,255,.98)',tooltipBorder:'rgba(15,23,42,.12)',crosshair:'rgba(37,99,235,.40)',pointBorder:'#ffffff'}:{light:false,text:'#f5f7fb',dim:'#98a1b5',tick:'#8f97ad',grid:'rgba(255,255,255,.06)',tooltipBg:'rgba(14,17,27,.96)',tooltipBorder:'rgba(255,255,255,.14)',crosshair:'rgba(139,124,255,.42)',pointBorder:'#12151f'};
 }
 function fvHexRgba(hex,a){if(!hex||hex[0]!=='#')return'rgba(124,107,255,'+a+')';var h=hex.slice(1);if(h.length===3)h=h[0]+h[0]+h[1]+h[1]+h[2]+h[2];var n=parseInt(h,16);return'rgba('+((n>>16)&255)+','+((n>>8)&255)+','+(n&255)+','+a+')'}
 function fvMakeGradient(ctx,area,hex,topA,botA){if(!area)return fvHexRgba(hex,topA||0.18);var g=ctx.createLinearGradient(0,area.top,0,area.bottom);g.addColorStop(0,fvHexRgba(hex,topA!=null?topA:0.24));g.addColorStop(1,fvHexRgba(hex,botA!=null?botA:0.0));return g}
@@ -2163,7 +2323,9 @@ if(localStorage.getItem('fv_auth')==='1'){
   if(getPinHash()&&localStorage.getItem('fv_auth')==='1'&&sessionStorage.getItem('fv_unlocked')!=='1'){lockApp()}
 }
 // ===== Theme =====
-function applyTheme(t){var mode=t||localStorage.getItem('fv_theme')||'system';var dark;if(mode==='light')dark=false;else if(mode==='dark')dark=true;else{dark=!(window.matchMedia&&window.matchMedia('(prefers-color-scheme: light)').matches)}document.body.classList.toggle('light',!dark);var mt=document.querySelector('meta[name=theme-color]');if(mt)mt.setAttribute('content',dark?'#080912':'#f5f6fb');var lbl=document.getElementById('sideThemeLbl');if(lbl)lbl.textContent='Theme: '+mode.charAt(0).toUpperCase()+mode.slice(1);if(currentMember&&document.getElementById('memberPage')&&document.getElementById('memberPage').classList.contains('active')&&(activeTab==='health'||activeTab==='loans'))renderTab()}
+function applyTheme(t){var mode=t||localStorage.getItem('fv_theme')||'system';var dark;if(mode==='light')dark=false;else if(mode==='dark')dark=true;else{dark=!(window.matchMedia&&window.matchMedia('(prefers-color-scheme: light)').matches)}document.body.classList.toggle('light',!dark);var mt=document.querySelector('meta[name=theme-color]');if(mt)mt.setAttribute('content',dark?'#090b10':'#f2f6fb');var lbl=document.getElementById('sideThemeLbl');if(lbl)lbl.textContent='Theme: '+(mode==='dark'?'Obsidian':mode==='light'?'Clinical':'System');if(currentMember&&document.getElementById('memberPage')&&document.getElementById('memberPage').classList.contains('active')&&(activeTab==='health'||activeTab==='loans'))renderTab()}
+// Subtle cursor-tracked card spotlight sheen (desktop pointers only — pure UI polish)
+if(window.matchMedia&&window.matchMedia('(hover: hover) and (pointer: fine)').matches){document.addEventListener('pointermove',function(e){var g=e.target&&e.target.closest?e.target.closest('.stat-card.glass,.member-card.glass,.chart-card.glass,.login-card.glass'):null;if(!g)return;var r=g.getBoundingClientRect();g.style.setProperty('--mx',(e.clientX-r.left)+'px');g.style.setProperty('--my',(e.clientY-r.top)+'px')},{passive:true})}
 function cycleTheme(){var order=['system','dark','light'];var cur=localStorage.getItem('fv_theme')||'system';var next=order[(order.indexOf(cur)+1)%order.length];localStorage.setItem('fv_theme',next);applyTheme(next);toast('Theme: '+next,'info')}
 try{applyTheme();if(window.matchMedia){window.matchMedia('(prefers-color-scheme: light)').addEventListener('change',function(){if((localStorage.getItem('fv_theme')||'system')==='system')applyTheme('system')})}}catch(e){}
 try{purgeTrash()}catch(e){}
