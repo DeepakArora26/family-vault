@@ -4,10 +4,10 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
 <title>FamilyVault</title>
-<link rel="manifest" href="manifest.webmanifest?v=26">
+<link rel="manifest" href="manifest.webmanifest?v=27">
 <meta name="theme-color" content="#090b10">
-<link rel="icon" type="image/png" href="favicon.png?v=26">
-<link rel="apple-touch-icon" href="icon-180.png?v=26">
+<link rel="icon" type="image/png" href="favicon.png?v=27">
+<link rel="apple-touch-icon" href="icon-180.png?v=27">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
@@ -1689,24 +1689,284 @@ function openVaultEntry(sk,id){var s=vSec(sk);var e=id?LS.get(vaultKey(sk),[]).f
 function toggleGrpMember(chk){var mid=chk.getAttribute('data-mid');var inp=document.querySelector('#grpMembers .grp-pol[data-mid="'+mid+'"]');if(inp){inp.style.display=chk.checked?'block':'none';if(chk.checked)setTimeout(function(){inp.focus()},0)}}
 function saveVaultEntry(sk,id){var s=vSec(sk);var data={},any=false;s.fields.forEach(function(f){var el=document.getElementById('vf_'+f.k);var v=el?el.value.trim():'';data[f.k]=v;if(v)any=true});if(!any){toast('Enter at least one field','error');return}var key=vaultKey(sk);var arr=LS.get(key,[]);if(id){arr=arr.map(function(x){return x.id===id?Object.assign({},x,data):x})}else{data.id='v_'+Date.now();arr.push(data)}LS.set(key,arr);var grpCount=0;if(sk==='insurance'&&!id){var chks=document.querySelectorAll('#grpMembers .grp-chk');Array.prototype.forEach.call(chks,function(chk){if(!chk.checked)return;var mid=chk.getAttribute('data-mid');var polEl=document.querySelector('#grpMembers .grp-pol[data-mid="'+mid+'"]');var pol=polEl?polEl.value.trim():'';var copy=Object.assign({},data,{id:'v_'+Date.now()+'_'+grpCount,policyNo:pol||data.policyNo});var k='vault_'+mid+'_insurance';var a=LS.get(k,[]);a.push(copy);LS.set(k,a);grpCount++})}modal('confirmModal',false);renderTab();updateStats();toast(grpCount?('Saved · added for '+grpCount+' more member'+(grpCount>1?'s':'')):'Saved','success')}
 function deleteVaultEntry(sk,id){softDelete(vSec(sk).label,vaultKey(sk),id,function(){renderTab()})}
-// ===== Loans & EMIs — dedicated page: EMI tracking + editable, history-tracked interest rate + charts =====
+// ===== Loans & EMIs — amortization math, original principal, auto-adjust rate changes, prepay calc & charts =====
 function loansKey(mid){return 'vault_'+(mid||currentMember.id)+'_loans'}
 function getLoans(mid){return LS.get(loansKey(mid),[])}
-function fmtMoney(n){var x=Number(n)||0;return x.toLocaleString('en-IN')}
+function fmtMoney(n){var x=Math.round(Number(n)||0);return x.toLocaleString('en-IN')}
 function loanRateSorted(l){return (l.rateLog||[]).slice().sort(function(a,b){return (a.at||'').localeCompare(b.at||'')})}
-function loanPayoffDate(l){var ml=Number(l.monthsLeft)||0;if(ml<=0)return null;var d=new Date();d.setDate(1);d.setMonth(d.getMonth()+ml);return d.toISOString().split('T')[0]}
-function loanPaymentsLeft(l){var emi=Number(l.emi)||0,ml=Number(l.monthsLeft)||0;return (emi>0&&ml>0)?emi*ml:0}
-function rateRow(r){return '<div style="display:flex;justify-content:space-between;gap:8px;font-size:.76rem;padding:3px 0;border-bottom:1px solid rgba(255,255,255,.04)"><span style="color:var(--text-dim)">'+fmtDate((r.at||'').slice(0,10))+(r.note?' \u00b7 '+esc(r.note):'')+'</span><span style="font-weight:600;color:var(--warning)">'+((r.prevRate!==''&&r.prevRate!=null)?esc(String(r.prevRate))+'% \u2192 ':'')+esc(String(r.rate))+'%</span></div>'}
-var loanCharts={};
-function renderLoans(c){var list=getLoans(currentMember.id);var head='<div class="section-header"><h2><i class="fas fa-hand-holding-dollar"></i> Loans &amp; EMIs</h2><button class="btn btn-primary btn-sm" onclick="openLoanModal()"><i class="fas fa-plus"></i> Add Loan</button></div>';if(!list.length){c.innerHTML=head+'<div class="empty-state"><i class="fas fa-hand-holding-dollar"></i><p>No loans tracked.</p><button class="btn btn-primary" style="margin-top:12px" onclick="openLoanModal()"><i class="fas fa-plus"></i> Add a loan</button></div>';return}var tEmi=0,tLeft=0;list.forEach(function(l){var emi=Number(l.emi)||0,ml=Number(l.monthsLeft)||0;if(emi>0)tEmi+=emi;if(emi>0&&ml>0)tLeft+=emi*ml});var stat=function(lbl,val,col){return '<div><div style="font-size:.64rem;text-transform:uppercase;letter-spacing:.3px;color:var(--text-muted)">'+lbl+'</div><div style="font-size:1.2rem;font-weight:700'+(col?';color:'+col:'')+'">'+val+'</div></div>'};var summary='<div class="glass" style="padding:14px 16px;margin-bottom:16px;display:flex;gap:22px;flex-wrap:wrap">'+stat('Total monthly EMI','\u20b9'+fmtMoney(tEmi),'var(--warning)')+stat('Total payments left','\u20b9'+fmtMoney(tLeft))+stat('Loans',String(list.length))+'</div>';c.innerHTML=head+summary+list.map(function(l,idx){return loanCardHTML(l,idx)}).join('');setTimeout(function(){drawLoanCharts(list)},60)}
-function loanCardHTML(l,idx){var payLeft=loanPaymentsLeft(l),payoff=loanPayoffDate(l);var log=loanRateSorted(l);var metrics=[['Monthly EMI',(l.emi!=null&&l.emi!=='')?'\u20b9'+fmtMoney(l.emi):'\u2014'],['Months left',(l.monthsLeft!=null&&l.monthsLeft!=='')?esc(String(l.monthsLeft)):'\u2014'],['Interest rate',(l.rate!=null&&l.rate!=='')?esc(String(l.rate))+'%':'\u2014'],['Payments left',payLeft?'\u20b9'+fmtMoney(payLeft):'\u2014'],['Est. payoff',payoff?fmtDate(payoff):'\u2014']];var grid='<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(88px,1fr));gap:10px;margin:10px 0">'+metrics.map(function(mm){return '<div><div style="font-size:.6rem;text-transform:uppercase;letter-spacing:.3px;color:var(--text-muted)">'+mm[0]+'</div><div style="font-size:.9rem;font-weight:600">'+mm[1]+'</div></div>'}).join('')+'</div>';var notes=l.notes?'<div style="font-size:.76rem;color:var(--text-dim);margin-top:2px">'+esc(l.notes)+'</div>':'';var chartBlock=log.length?'<div style="margin-top:10px"><div style="font-size:.64rem;text-transform:uppercase;letter-spacing:.3px;color:var(--text-muted);margin-bottom:4px"><i class="fas fa-chart-line"></i> Interest rate over time</div><div style="height:150px;position:relative"><canvas id="loanChart_'+idx+'"></canvas></div>'+(log.length<2?'<div style="font-size:.68rem;color:var(--text-muted);text-align:center;margin-top:2px">Update the rate to build the trend.</div>':'<div style="font-size:.66rem;color:var(--text-muted);text-align:center;margin-top:2px"><span style="color:#ff4757">\u25cf</span> increase &nbsp; <span style="color:#00d4aa">\u25cf</span> decrease</div>')+'</div>':'';var histRows=log.slice().reverse().slice(0,4).map(rateRow).join('');var hist='<div style="margin-top:10px;border-top:1px dashed var(--glass-border);padding-top:8px"><div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:4px"><div style="font-size:.64rem;text-transform:uppercase;letter-spacing:.3px;color:var(--text-muted)"><i class="fas fa-clock-rotate-left"></i> Rate history</div><button class="btn btn-secondary btn-sm" style="padding:2px 9px" onclick="openLoanRate(\''+l.id+'\')"><i class="fas fa-pen"></i> Update rate</button></div>'+(log.length?histRows:'<div style="font-size:.72rem;color:var(--text-muted)">No rate changes logged yet.</div>')+'</div>';return '<div class="record-card" style="padding:14px 16px;margin-bottom:12px"><div style="display:flex;justify-content:space-between;gap:8px;align-items:flex-start"><div style="flex:1;min-width:0"><h4 style="font-size:.95rem;font-weight:700"><i class="fas fa-hand-holding-dollar" style="color:var(--warning);margin-right:6px"></i>'+esc(l.type||'Loan')+'</h4>'+((l.institution||l.startDate)?'<div style="font-size:.76rem;color:var(--text-dim)">'+[esc(l.institution||''),l.startDate?'since '+fmtDate(l.startDate):''].filter(Boolean).join(' \u00b7 ')+'</div>':'')+'</div><div style="display:flex;gap:4px;flex-shrink:0"><button class="btn btn-secondary btn-sm" onclick="openLoanModal(\''+l.id+'\')" title="Edit"><i class="fas fa-pen"></i></button><button class="btn btn-danger btn-sm" onclick="deleteLoan(\''+l.id+'\')" title="Delete"><i class="fas fa-xmark"></i></button></div></div>'+grid+notes+chartBlock+hist+'</div>'}
-function drawLoanCharts(list){if(typeof Chart==='undefined'){loadChartJs().then(function(){drawLoanCharts(list)}).catch(function(){});return}Object.keys(loanCharts).forEach(function(k){try{loanCharts[k].destroy()}catch(e){}});loanCharts={};var pal=fvChartPalette();list.forEach(function(l,idx){var log=loanRateSorted(l);if(!log.length)return;var canvas=document.getElementById('loanChart_'+idx);if(!canvas)return;var labels=log.map(function(r){return fmtDate((r.at||'').slice(0,10))});var vals=log.map(function(r){return Number(r.rate)});var notes=log.map(function(r){return r.note||''});var todayStr=_localDay();if((log[log.length-1].at||'').slice(0,10)!==todayStr){labels.push('Now');vals.push(Number((l.rate!=null&&l.rate!=='')?l.rate:vals[vals.length-1]));notes.push('Current rate')}var minV=Math.min.apply(null,vals),maxV=Math.max.apply(null,vals),pad=Math.max(0.25,(maxV-minV)*0.22);var ctx=canvas.getContext('2d');loanCharts['c'+idx]=new Chart(ctx,{type:'line',plugins:[fvCrosshairPlugin],data:{labels:labels,datasets:[{label:'Rate %',data:vals,borderColor:'#ffb020',borderWidth:2.5,stepped:true,fill:true,backgroundColor:function(cx){return fvMakeGradient(cx.chart.ctx,cx.chart.chartArea,'#ffb020',0.22,0.0)},pointRadius:4.5,pointHoverRadius:7,pointBackgroundColor:vals.map(function(v,i){return i===0?'#ffb020':(v>vals[i-1]?'#ff4d6a':v<vals[i-1]?'#0ed3a6':'#ffb020')}),pointBorderColor:pal.pointBorder,pointBorderWidth:2,segment:{borderColor:function(cx){var a=cx.p0.parsed.y,b=cx.p1.parsed.y;return b>a?'#ff4d6a':b<a?'#0ed3a6':'#ffb020'}}}]},options:{responsive:true,maintainAspectRatio:false,interaction:{mode:'index',intersect:false},plugins:{legend:{display:false},tooltip:{backgroundColor:pal.tooltipBg,titleColor:pal.text,bodyColor:pal.dim,borderColor:pal.tooltipBorder,borderWidth:1,padding:11,displayColors:false,callbacks:{label:function(cx){var v=cx.parsed.y,i=cx.dataIndex;var d=i>0?(v>vals[i-1]?'  ▲ +'+(v-vals[i-1]).toFixed(2)+'%':v<vals[i-1]?'  ▼ '+(v-vals[i-1]).toFixed(2)+'%':'  — unchanged'):'';return v+'% p.a.'+d},afterLabel:function(cx){var n=notes[cx.dataIndex];return n?('Note: '+n):''}}}},scales:{x:{ticks:{color:pal.tick,font:{size:10},maxRotation:0,autoSkip:true,maxTicksLimit:6},grid:{display:false},border:{display:false}},y:{suggestedMin:Math.max(0,+(minV-pad).toFixed(2)),suggestedMax:+(maxV+pad).toFixed(2),ticks:{color:pal.tick,font:{size:10},callback:function(v){return Number(v).toFixed(1)+'%'}},grid:{color:pal.grid},border:{display:false}}}}})})}
+function loanMonthlyRate(annualPct){return Math.max(0,Number(annualPct)||0)/1200}
+function loanPayoffDate(l){var ml=Number(l.monthsLeft)||0;if(ml<=0||!isFinite(ml))return null;var d=new Date();d.setDate(1);d.setMonth(d.getMonth()+ml);return d.toISOString().split('T')[0]}
+function loanPaymentsLeft(l){var emi=Number(l.emi)||0,ml=Number(l.monthsLeft)||0;return (emi>0&&ml>0)?Math.round(emi*ml):0}
+function loanPrincipalLeft(l){
+  var emi=Number(l.emi)||0,ml=Number(l.monthsLeft)||0,r=loanMonthlyRate(l.rate);
+  if(emi>0&&ml>0){
+    if(r===0)return Math.round(emi*ml);
+    return Math.round(emi*(1-Math.pow(1+r,-ml))/r);
+  }
+  return Math.round(Number(l.principal)||0);
+}
+function loanInterestLeft(l){
+  var pay=loanPaymentsLeft(l),prin=loanPrincipalLeft(l);
+  return (pay>0&&prin>0)?Math.max(0,Math.round(pay-prin)):0;
+}
+function loanMonthsFor(principal,emi,annualPct){
+  principal=Number(principal)||0;emi=Number(emi)||0;var r=loanMonthlyRate(annualPct);
+  if(principal<=0||emi<=0)return 0;
+  if(r===0)return Math.ceil(principal/emi);
+  var firstInt=principal*r;
+  if(emi<=firstInt)return Infinity;
+  return Math.ceil(-Math.log(1-firstInt/emi)/Math.log(1+r));
+}
+function loanEmiFor(principal,months,annualPct){
+  principal=Number(principal)||0;months=Number(months)||0;var r=loanMonthlyRate(annualPct);
+  if(principal<=0||months<=0)return 0;
+  if(r===0)return Math.round(principal/months);
+  var f=Math.pow(1+r,months);
+  return Math.round(principal*r*f/(f-1));
+}
+function loanAmortSchedule(principal,emi,months,annualPct){
+  var bal=Number(principal)||0,r=loanMonthlyRate(annualPct),n=Math.min(600,Math.max(0,Math.round(Number(months)||0)));
+  if(bal<=0||emi<=0||n<=0)return[];
+  var step=(n<=18)?1:12;
+  var cumInt=0,pts=[{label:'Now',balance:Math.round(bal),cumInterest:0}];
+  for(var m=1;m<=n&&bal>0;m++){
+    var interest=bal*r;
+    var princPaid=Math.min(bal,emi-interest);
+    if(princPaid<=0)break;
+    cumInt+=interest;
+    bal=Math.max(0,bal-princPaid);
+    if(m%step===0||m===n||bal<=0){
+      pts.push({label:(step===1)?('M'+m):('Y'+Math.ceil(m/12)),balance:Math.round(bal),cumInterest:Math.round(cumInt)});
+    }
+  }
+  return pts;
+}
+function rateRow(r){
+  var extra=[];
+  if(r.prevMonths!=null&&r.newMonths!=null&&r.prevMonths!==r.newMonths)extra.push(r.prevMonths+'→'+r.newMonths+' mo');
+  if(r.prevEmi!=null&&r.newEmi!=null&&r.prevEmi!==r.newEmi)extra.push('EMI ₹'+fmtMoney(r.prevEmi)+'→₹'+fmtMoney(r.newEmi));
+  return '<div style="display:flex;justify-content:space-between;gap:8px;font-size:.76rem;padding:4px 0;border-bottom:1px solid var(--glass-border)"><span style="color:var(--text-dim)">'+fmtDate((r.at||'').slice(0,10))+(r.note?' \u00b7 '+esc(r.note):'')+(extra.length?' \u00b7 <span style="color:var(--text-muted)">'+esc(extra.join(', '))+'</span>':'')+'</span><span style="font-weight:600;color:var(--warning);white-space:nowrap">'+((r.prevRate!==''&&r.prevRate!=null)?esc(String(r.prevRate))+'% \u2192 ':'')+esc(String(r.rate))+'%</span></div>';
+}
+var loanCharts={},_loanChartMode={};
+function setLoanChartMode(id,mode){_loanChartMode[id]=mode;if(activeTab==='loans')renderTab()}
+function renderLoans(c){
+  var list=getLoans(currentMember.id);
+  var head='<div class="section-header"><h2><i class="fas fa-hand-holding-dollar"></i> Loans &amp; EMIs</h2><button class="btn btn-primary btn-sm" onclick="openLoanModal()"><i class="fas fa-plus"></i> Add Loan</button></div>';
+  if(!list.length){c.innerHTML=head+'<div class="empty-state"><i class="fas fa-hand-holding-dollar"></i><p>No loans tracked.</p><button class="btn btn-primary" style="margin-top:12px" onclick="openLoanModal()"><i class="fas fa-plus"></i> Add a loan</button></div>';return}
+  var tEmi=0,tPrin=0,tInt=0;
+  list.forEach(function(l){
+    var emi=Number(l.emi)||0;if(emi>0)tEmi+=emi;
+    tPrin+=loanPrincipalLeft(l);
+    tInt+=loanInterestLeft(l);
+  });
+  var stat=function(lbl,val,col){return '<div><div style="font-size:.64rem;text-transform:uppercase;letter-spacing:.3px;color:var(--text-muted)">'+lbl+'</div><div style="font-size:1.2rem;font-weight:700;font-variant-numeric:tabular-nums'+(col?';color:'+col:'')+'">'+val+'</div></div>'};
+  var summary='<div class="glass" style="padding:14px 18px;margin-bottom:16px;display:flex;gap:24px;flex-wrap:wrap">'+stat('Total monthly EMI','\u20b9'+fmtMoney(tEmi),'var(--warning)')+stat('Principal left','\u20b9'+fmtMoney(tPrin),'var(--accent)')+stat('Interest left','\u20b9'+fmtMoney(tInt),'var(--danger)')+stat('Loans',String(list.length))+'</div>';
+  c.innerHTML=head+summary+list.map(function(l,idx){return loanCardHTML(l,idx)}).join('');
+  setTimeout(function(){drawLoanCharts(list)},60);
+}
+function loanCardHTML(l,idx){
+  var origPrin=Number(l.principal)||0;
+  var prinLeft=loanPrincipalLeft(l);
+  var intLeft=loanInterestLeft(l);
+  var payLeft=loanPaymentsLeft(l);
+  var payoff=loanPayoffDate(l);
+  var log=loanRateSorted(l);
+  var mode=_loanChartMode[l.id]||'amort';
+  var paidPrin=origPrin>0?Math.max(0,origPrin-prinLeft):0;
+  var paidPct=origPrin>0?Math.max(0,Math.min(100,Math.round((paidPrin/origPrin)*100))):0;
+  var metrics=[
+    ['Original loan',origPrin?'\u20b9'+fmtMoney(origPrin):'\u2014'],
+    ['Principal left',prinLeft?'\u20b9'+fmtMoney(prinLeft):'\u2014'],
+    ['Interest left',intLeft?'\u20b9'+fmtMoney(intLeft):'\u2014'],
+    ['Monthly EMI',(l.emi!=null&&l.emi!=='')?'\u20b9'+fmtMoney(l.emi):'\u2014'],
+    ['Months left',(l.monthsLeft!=null&&l.monthsLeft!=='')?esc(String(l.monthsLeft)):'\u2014'],
+    ['Interest rate',(l.rate!=null&&l.rate!=='')?esc(String(l.rate))+'%':'\u2014'],
+    ['Est. payoff',payoff?fmtDate(payoff):'\u2014']
+  ];
+  var grid='<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(100px,1fr));gap:10px;margin:12px 0">'+metrics.map(function(mm){return '<div><div style="font-size:.6rem;text-transform:uppercase;letter-spacing:.3px;color:var(--text-muted)">'+mm[0]+'</div><div style="font-size:.9rem;font-weight:700;font-variant-numeric:tabular-nums">'+mm[1]+'</div></div>'}).join('')+'</div>';
+  var progress=origPrin>0?'<div style="margin:8px 0 12px"><div style="display:flex;justify-content:space-between;font-size:.7rem;color:var(--text-dim);margin-bottom:4px"><span>Principal paid: <b style="color:var(--accent2)">\u20b9'+fmtMoney(paidPrin)+'</b> ('+paidPct+'%)</span><span>Remaining: <b>\u20b9'+fmtMoney(prinLeft)+'</b></span></div><div style="height:7px;border-radius:999px;background:var(--surface-2);overflow:hidden;border:1px solid var(--glass-border)"><div style="height:100%;width:'+paidPct+'%;background:linear-gradient(90deg,var(--accent2),var(--accent));border-radius:999px"></div></div></div>':'';
+  var hasAmort=prinLeft>0&&(Number(l.emi)||0)>0&&(Number(l.monthsLeft)||0)>0;
+  var hasRate=log.length>0;
+  var chartBlock='';
+  if(hasAmort||hasRate){
+    var toggle='<div class="chart-range" style="padding:2px">'+
+      (hasAmort?'<button type="button" class="'+(mode==='amort'?'active':'')+'" onclick="setLoanChartMode(\''+l.id+'\',\'amort\')">Principal &amp; Interest</button>':'')+
+      (hasRate?'<button type="button" class="'+(mode==='rate'?'active':'')+'" onclick="setLoanChartMode(\''+l.id+'\',\'rate\')">Rate History</button>':'')+
+    '</div>';
+    var caption=(mode==='rate')
+      ?(log.length<2?'Update the rate to build the trend.':'<span style="color:var(--danger)">\u25cf</span> increase &nbsp; <span style="color:var(--accent2)">\u25cf</span> decrease')
+      :'Total remaining outflow: <b style="color:var(--text)">\u20b9'+fmtMoney(payLeft)+'</b> ('+Math.round(payLeft?prinLeft/payLeft*100:0)+'% principal &middot; '+Math.round(payLeft?intLeft/payLeft*100:0)+'% interest)';
+    chartBlock='<div style="margin-top:12px"><div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-bottom:8px"><span style="font-size:.66rem;text-transform:uppercase;letter-spacing:.4px;color:var(--text-muted)"><i class="fas fa-chart-area"></i> '+(mode==='rate'?'Interest rate over time':'Amortization forecast')+'</span>'+toggle+'</div><div style="height:175px;position:relative"><canvas id="loanChart_'+idx+'"></canvas></div><div style="font-size:.68rem;color:var(--text-muted);text-align:center;margin-top:6px">'+caption+'</div></div>';
+  }
+  var notes=l.notes?'<div style="font-size:.76rem;color:var(--text-dim);margin-top:6px">'+esc(l.notes)+'</div>':'';
+  var histRows=log.slice().reverse().slice(0,4).map(rateRow).join('');
+  var hist='<div style="margin-top:12px;border-top:1px dashed var(--glass-border);padding-top:10px"><div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-bottom:6px"><div style="font-size:.64rem;text-transform:uppercase;letter-spacing:.3px;color:var(--text-muted)"><i class="fas fa-clock-rotate-left"></i> Rate history</div><div style="display:flex;gap:6px"><button class="btn btn-success btn-sm" style="padding:4px 10px" onclick="openLoanPrepay(\''+l.id+'\')"><i class="fas fa-bolt"></i> Prepay calc</button><button class="btn btn-secondary btn-sm" style="padding:4px 10px" onclick="openLoanRate(\''+l.id+'\')"><i class="fas fa-percent"></i> Update rate</button></div></div>'+(log.length?histRows:'<div style="font-size:.72rem;color:var(--text-muted)">No rate changes logged yet.</div>')+'</div>';
+  return '<div class="record-card" style="padding:16px 18px;margin-bottom:14px"><div style="display:flex;justify-content:space-between;gap:8px;align-items:flex-start"><div style="flex:1;min-width:0"><h4 style="font-size:.98rem;font-weight:700"><i class="fas fa-hand-holding-dollar" style="color:var(--warning);margin-right:6px"></i>'+esc(l.type||'Loan')+'</h4>'+((l.institution||l.startDate)?'<div style="font-size:.76rem;color:var(--text-dim)">'+[esc(l.institution||''),l.startDate?'since '+fmtDate(l.startDate):''].filter(Boolean).join(' \u00b7 ')+'</div>':'')+'</div><div style="display:flex;gap:4px;flex-shrink:0"><button class="btn btn-secondary btn-sm" aria-label="Edit loan" onclick="openLoanModal(\''+l.id+'\')" title="Edit"><i class="fas fa-pen"></i></button><button class="btn btn-danger btn-sm" aria-label="Delete loan" onclick="deleteLoan(\''+l.id+'\')" title="Delete"><i class="fas fa-xmark"></i></button></div></div>'+grid+progress+notes+chartBlock+hist+'</div>';
+}
+function drawLoanCharts(list){
+  if(typeof Chart==='undefined'){loadChartJs().then(function(){drawLoanCharts(list)}).catch(function(){});return}
+  Object.keys(loanCharts).forEach(function(k){try{loanCharts[k].destroy()}catch(e){}});loanCharts={};
+  var pal=fvChartPalette();
+  list.forEach(function(l,idx){
+    var canvas=document.getElementById('loanChart_'+idx);if(!canvas)return;
+    var mode=_loanChartMode[l.id]||'amort';
+    var prinLeft=loanPrincipalLeft(l),emi=Number(l.emi)||0,ml=Number(l.monthsLeft)||0;
+    var hasAmort=prinLeft>0&&emi>0&&ml>0;
+    if(mode==='amort'&&hasAmort){
+      var sched=loanAmortSchedule(prinLeft,emi,ml,l.rate);
+      if(!sched.length)return;
+      loanCharts['c'+idx]=new Chart(canvas.getContext('2d'),{type:'line',plugins:[fvCrosshairPlugin],data:{labels:sched.map(function(p){return p.label}),datasets:[{label:'Principal left',data:sched.map(function(p){return p.balance}),borderColor:'#8b7cff',borderWidth:2.5,tension:0.3,fill:true,backgroundColor:function(cx){return fvMakeGradient(cx.chart.ctx,cx.chart.chartArea,'#8b7cff',0.22,0.0)},pointRadius:3,pointHoverRadius:6,pointBackgroundColor:'#8b7cff',pointBorderColor:pal.pointBorder,pointBorderWidth:1.5},{label:'Cumulative interest',data:sched.map(function(p){return p.cumInterest}),borderColor:'#ff5d7a',borderWidth:2.2,tension:0.3,fill:true,backgroundColor:function(cx){return fvMakeGradient(cx.chart.ctx,cx.chart.chartArea,'#ff5d7a',0.16,0.0)},pointRadius:3,pointHoverRadius:6,pointBackgroundColor:'#ff5d7a',pointBorderColor:pal.pointBorder,pointBorderWidth:1.5}]},options:{responsive:true,maintainAspectRatio:false,interaction:{mode:'index',intersect:false},plugins:{legend:{display:true,position:'bottom',labels:{color:pal.tick,boxWidth:12,usePointStyle:true,font:{size:10}}},tooltip:{backgroundColor:pal.tooltipBg,titleColor:pal.text,bodyColor:pal.dim,borderColor:pal.tooltipBorder,borderWidth:1,padding:11,callbacks:{label:function(cx){return' '+cx.dataset.label+': \u20b9'+fmtMoney(cx.parsed.y)}}}},scales:{x:{ticks:{color:pal.tick,font:{size:10},maxRotation:0,autoSkip:true,maxTicksLimit:8},grid:{display:false},border:{display:false}},y:{beginAtZero:true,ticks:{color:pal.tick,font:{size:10},callback:fvFmtCompactINR},grid:{color:pal.grid},border:{display:false}}}}});
+      return;
+    }
+    var log=loanRateSorted(l);if(!log.length)return;
+    var labels=log.map(function(r){return fmtDate((r.at||'').slice(0,10))});
+    var vals=log.map(function(r){return Number(r.rate)});
+    var notes=log.map(function(r){return r.note||''});
+    var todayStr=_localDay();
+    if((log[log.length-1].at||'').slice(0,10)!==todayStr){labels.push('Now');vals.push(Number((l.rate!=null&&l.rate!=='')?l.rate:vals[vals.length-1]));notes.push('Current rate')}
+    var minV=Math.min.apply(null,vals),maxV=Math.max.apply(null,vals),pad=Math.max(0.25,(maxV-minV)*0.22);
+    loanCharts['c'+idx]=new Chart(canvas.getContext('2d'),{type:'line',plugins:[fvCrosshairPlugin],data:{labels:labels,datasets:[{label:'Rate %',data:vals,borderColor:'#f5b74a',borderWidth:2.5,stepped:true,fill:true,backgroundColor:function(cx){return fvMakeGradient(cx.chart.ctx,cx.chart.chartArea,'#f5b74a',0.22,0.0)},pointRadius:4.5,pointHoverRadius:7,pointBackgroundColor:vals.map(function(v,i){return i===0?'#f5b74a':(v>vals[i-1]?'#ff5d7a':v<vals[i-1]?'#2ee5b5':'#f5b74a')}),pointBorderColor:pal.pointBorder,pointBorderWidth:2,segment:{borderColor:function(cx){var a=cx.p0.parsed.y,b=cx.p1.parsed.y;return b>a?'#ff5d7a':b<a?'#2ee5b5':'#f5b74a'}}}]},options:{responsive:true,maintainAspectRatio:false,interaction:{mode:'index',intersect:false},plugins:{legend:{display:false},tooltip:{backgroundColor:pal.tooltipBg,titleColor:pal.text,bodyColor:pal.dim,borderColor:pal.tooltipBorder,borderWidth:1,padding:11,displayColors:false,callbacks:{label:function(cx){var v=cx.parsed.y,i=cx.dataIndex;var d=i>0?(v>vals[i-1]?'  \u25b2 +'+(v-vals[i-1]).toFixed(2)+'%':v<vals[i-1]?'  \u25bc '+(v-vals[i-1]).toFixed(2)+'%':'  \u2014 unchanged'):'';return v+'% p.a.'+d},afterLabel:function(cx){var n=notes[cx.dataIndex];return n?('Note: '+n):''}}}},scales:{x:{ticks:{color:pal.tick,font:{size:10},maxRotation:0,autoSkip:true,maxTicksLimit:6},grid:{display:false},border:{display:false}},y:{suggestedMin:Math.max(0,+(minV-pad).toFixed(2)),suggestedMax:+(maxV+pad).toFixed(2),ticks:{color:pal.tick,font:{size:10},callback:function(v){return Number(v).toFixed(1)+'%'}},grid:{color:pal.grid},border:{display:false}}}}});
+  });
+}
 function openLoanModal(editId){var l=editId?getLoans(currentMember.id).find(function(x){return x.id===editId}):null;document.getElementById('confirmModalInner').innerHTML='<h2 style="justify-content:flex-start"><i class="fas fa-hand-holding-dollar" style="color:var(--warning)"></i> '+(l?'Edit':'Add')+' Loan</h2><div style="text-align:left"><div class="form-row"><div class="input-group"><label>Type</label><input id="ln_type" value="'+esc(l?l.type:'')+'" placeholder="Home, Car, Personal…"></div><div class="input-group"><label>Lender / Bank</label><input id="ln_inst" value="'+esc(l?l.institution:'')+'" placeholder="HDFC, SBI…"></div></div><div class="form-row"><div class="input-group"><label>Loan amount (\u20b9)</label><input type="number" id="ln_principal" inputmode="decimal" min="0" value="'+esc(l?l.principal:'')+'" placeholder="500000"></div><div class="input-group"><label>Monthly EMI (\u20b9)</label><input type="number" id="ln_emi" inputmode="decimal" min="0" value="'+esc(l?l.emi:'')+'" placeholder="12000"></div></div><div class="form-row"><div class="input-group"><label>EMI months left</label><input type="number" id="ln_months" inputmode="numeric" min="0" value="'+esc(l?l.monthsLeft:'')+'" placeholder="36"></div><div class="input-group"><label>Interest rate (% p.a.)</label><input type="number" id="ln_rate" inputmode="decimal" step="any" min="0" value="'+esc(l?l.rate:'')+'" placeholder="8.5"></div></div><div class="input-group"><label>Started on</label><input type="date" id="ln_start" value="'+esc(l?l.startDate:'')+'"></div><div class="input-group"><label>Notes</label><textarea id="ln_notes" style="min-height:44px" placeholder="Account no., tenure, prepayment…">'+esc(l?l.notes:'')+'</textarea></div><div style="font-size:.7rem;color:var(--text-muted)"><i class="fas fa-circle-info"></i> Interest-rate changes are tracked automatically. To revise the rate later, use \u201cUpdate rate\u201d on the loan.</div></div><div class="modal-actions"><button class="btn btn-secondary" onclick="modal(\'confirmModal\',false)">Cancel</button><button class="btn btn-primary" onclick="saveLoan(\''+(editId||'')+'\')"><i class="fas fa-check"></i> Save</button></div>';document.getElementById('confirmModal').querySelector('.modal').style.maxWidth='500px';modal('confirmModal',true)}
 function saveLoan(editId){var type=document.getElementById('ln_type').value.trim();var inst=document.getElementById('ln_inst').value.trim();if(!type&&!inst){toast('Enter a loan type or lender','error');return}var data={type:type,institution:inst,principal:document.getElementById('ln_principal').value.trim(),emi:document.getElementById('ln_emi').value.trim(),monthsLeft:document.getElementById('ln_months').value.trim(),rate:document.getElementById('ln_rate').value.trim(),startDate:document.getElementById('ln_start').value,notes:document.getElementById('ln_notes').value.trim()};var key=loansKey(currentMember.id);var arr=getLoans(currentMember.id);if(editId){arr=arr.map(function(x){if(x.id!==editId)return x;var merged=Object.assign({},x,data);var oldR=(x.rate==null?'':String(x.rate)),newR=(data.rate==null?'':String(data.rate));if(newR!==''&&newR!==oldR)merged.rateLog=(x.rateLog||[]).concat([{rate:data.rate,prevRate:(x.rate!=null?x.rate:''),at:_localDay(),note:'Updated via edit'}]);return merged})}else{data.id='ln_'+Date.now();if(data.rate!=='')data.rateLog=[{rate:data.rate,at:(data.startDate||_localDay()),note:'Initial rate'}];arr.push(data)}LS.set(key,arr);modal('confirmModal',false);renderTab();updateStats();toast(editId?'Loan updated':'Loan added','success')}
 function deleteLoan(id){softDelete('Loan',loansKey(currentMember.id),id,function(){renderTab()})}
 function loanRateHistoryHTML(l){var log=loanRateSorted(l).slice().reverse();if(!log.length)return '<div style="margin-top:12px;font-size:.72rem;color:var(--text-muted)">No rate changes recorded yet.</div>';return '<div style="margin-top:14px"><div style="font-size:.7rem;text-transform:uppercase;letter-spacing:.3px;color:var(--text-muted);margin-bottom:6px"><i class="fas fa-clock-rotate-left"></i> Rate history</div>'+log.map(rateRow).join('')+'</div>'}
-function openLoanRate(id){var l=getLoans(currentMember.id).find(function(x){return x.id===id});if(!l){toast('Loan not found','error');return}var today=_localDay();document.getElementById('confirmModalInner').innerHTML='<h2 style="justify-content:flex-start"><i class="fas fa-percent" style="color:var(--warning)"></i> Update Interest Rate</h2><div style="text-align:left"><p style="color:var(--text-dim);font-size:.82rem;margin-bottom:12px">'+esc(l.type||'Loan')+(l.institution?' \u00b7 '+esc(l.institution):'')+' \u2014 current rate <b>'+((l.rate!=null&&l.rate!=='')?esc(String(l.rate))+'%':'not set')+'</b></p><div class="form-row"><div class="input-group"><label>New rate (% p.a.)</label><input type="number" id="lr_rate" inputmode="decimal" step="any" min="0" value="'+esc(l.rate||'')+'"></div><div class="input-group"><label>Effective date</label><input type="date" id="lr_date" value="'+today+'"></div></div><div class="input-group"><label>Note (optional)</label><input id="lr_note" placeholder="e.g. RBI repo hike, bank revision" autocomplete="off"></div>'+loanRateHistoryHTML(l)+'</div><div class="modal-actions"><button class="btn btn-secondary" onclick="modal(\'confirmModal\',false)">Cancel</button><button class="btn btn-primary" onclick="saveLoanRate(\''+id+'\')"><i class="fas fa-check"></i> Save rate</button></div>';document.getElementById('confirmModal').querySelector('.modal').style.maxWidth='480px';modal('confirmModal',true)}
-function saveLoanRate(id){var rate=(document.getElementById('lr_rate').value||'').trim();if(rate===''||isNaN(Number(rate))){toast('Enter a valid rate','error');return}var date=(document.getElementById('lr_date')||{}).value||_localDay();var note=((document.getElementById('lr_note')||{}).value||'').trim();var key=loansKey(currentMember.id);var arr=getLoans(currentMember.id);var found=false;arr=arr.map(function(x){if(x.id!==id)return x;found=true;var log=(x.rateLog||[]).slice();log.push({rate:rate,prevRate:(x.rate!=null?x.rate:''),at:date,note:note});return Object.assign({},x,{rate:rate,rateLog:log})});if(!found){toast('Loan not found','error');return}LS.set(key,arr);modal('confirmModal',false);toast('Interest rate updated','success');if(activeTab==='loans')renderTab()}
+function openLoanRate(id){
+  var l=getLoans(currentMember.id).find(function(x){return x.id===id});if(!l){toast('Loan not found','error');return}
+  var today=_localDay(),prinLeft=loanPrincipalLeft(l),canCalc=prinLeft>0&&(Number(l.emi)||0)>0&&(Number(l.monthsLeft)||0)>0;
+  window._lrLoanId=id;
+  document.getElementById('confirmModalInner').innerHTML=
+    '<h2 style="justify-content:flex-start"><i class="fas fa-percent" style="color:var(--warning)"></i> Update Interest Rate</h2>'+
+    '<div style="text-align:left">'+
+      '<p style="color:var(--text-dim);font-size:.82rem;margin-bottom:12px">'+esc(l.type||'Loan')+(l.institution?' \u00b7 '+esc(l.institution):'')+' — current rate <b>'+((l.rate!=null&&l.rate!=='')?esc(String(l.rate))+'%':'not set')+'</b>'+(canCalc?' · Principal left <b>\u20b9'+fmtMoney(prinLeft)+'</b>':'')+'</p>'+
+      '<div class="form-row"><div class="input-group"><label>New rate (% p.a.)</label><input type="number" id="lr_rate" inputmode="decimal" step="any" min="0" value="'+esc(l.rate||'')+'" oninput="previewLoanRate()"></div><div class="input-group"><label>Effective date</label><input type="date" id="lr_date" value="'+today+'"></div></div>'+
+      (canCalc?'<div class="input-group"><label>How should this change adjust your loan?</label><select id="lr_mode" onchange="previewLoanRate()"><option value="tenure">Keep EMI fixed — adjust tenure (months left)</option><option value="emi">Keep tenure fixed — adjust monthly EMI</option><option value="none">Log rate only — don\'t recalculate</option></select></div><div id="lr_preview" style="padding:11px 13px;border-radius:10px;background:var(--surface-2);border:1px solid var(--glass-border);font-size:.8rem;margin-bottom:12px"></div>':'')+
+      '<div class="input-group"><label>Note (optional)</label><input id="lr_note" placeholder="e.g. RBI repo hike, bank revision" autocomplete="off"></div>'+
+      loanRateHistoryHTML(l)+
+    '</div>'+
+    '<div class="modal-actions"><button class="btn btn-secondary" onclick="modal(\'confirmModal\',false)">Cancel</button><button class="btn btn-primary" id="lrSaveBtn" onclick="saveLoanRate(\''+id+'\')"><i class="fas fa-check"></i> Save rate</button></div>';
+  document.getElementById('confirmModal').querySelector('.modal').style.maxWidth='500px';
+  modal('confirmModal',true);
+  if(canCalc)previewLoanRate();
+}
+function previewLoanRate(){
+  var box=document.getElementById('lr_preview'),saveBtn=document.getElementById('lrSaveBtn');if(!box)return;
+  var l=getLoans(currentMember.id).find(function(x){return x.id===window._lrLoanId});if(!l)return;
+  var newRate=parseFloat(document.getElementById('lr_rate').value);
+  var mode=(document.getElementById('lr_mode')||{}).value||'tenure';
+  if(isNaN(newRate)||newRate<0){box.innerHTML='<span style="color:var(--text-muted)">Enter a valid rate to see the impact.</span>';return}
+  var prinLeft=loanPrincipalLeft(l),oldEmi=Number(l.emi)||0,oldMl=Number(l.monthsLeft)||0;
+  var oldInt=loanInterestLeft(l);
+  if(saveBtn)saveBtn.disabled=false;
+  if(mode==='none'){box.innerHTML='<span style="color:var(--text-dim)">Rate log only. EMI (\u20b9'+fmtMoney(oldEmi)+') and tenure ('+oldMl+' mo) stay unchanged.</span>';return}
+  if(mode==='tenure'){
+    var newMl=loanMonthsFor(prinLeft,oldEmi,newRate);
+    if(!isFinite(newMl)){
+      var minEmi=Math.ceil(prinLeft*loanMonthlyRate(newRate))+1;
+      box.innerHTML='<span style="color:var(--danger)"><i class="fas fa-triangle-exclamation"></i> At '+newRate+'%, monthly interest (\u20b9'+fmtMoney(minEmi-1)+') exceeds your EMI (\u20b9'+fmtMoney(oldEmi)+'). Choose <b>adjust monthly EMI</b> instead.</span>';
+      if(saveBtn)saveBtn.disabled=true;
+      return;
+    }
+    var newInt=Math.max(0,Math.round(oldEmi*newMl-prinLeft));
+    var dm=newMl-oldMl,di=newInt-oldInt;
+    var dmCol=dm>0?'var(--danger)':dm<0?'var(--accent2)':'var(--text-dim)';
+    var diCol=di>0?'var(--danger)':di<0?'var(--accent2)':'var(--text-dim)';
+    box.innerHTML='<div style="display:grid;grid-template-columns:1fr 1fr;gap:8px"><div><div style="font-size:.62rem;color:var(--text-muted);text-transform:uppercase">Months left</div><b>'+oldMl+' \u2192 '+newMl+' mo</b> <span style="color:'+dmCol+'">('+(dm>0?'+':'')+dm+')</span></div><div><div style="font-size:.62rem;color:var(--text-muted);text-transform:uppercase">Interest left</div><b>\u20b9'+fmtMoney(newInt)+'</b> <span style="color:'+diCol+'">('+(di>0?'+':'')+'\u20b9'+fmtMoney(di)+')</span></div></div>';
+  }else{
+    var newEmi=loanEmiFor(prinLeft,oldMl,newRate);
+    var newInt2=Math.max(0,Math.round(newEmi*oldMl-prinLeft));
+    var de=newEmi-oldEmi,di2=newInt2-oldInt;
+    var deCol=de>0?'var(--danger)':de<0?'var(--accent2)':'var(--text-dim)';
+    var di2Col=di2>0?'var(--danger)':di2<0?'var(--accent2)':'var(--text-dim)';
+    box.innerHTML='<div style="display:grid;grid-template-columns:1fr 1fr;gap:8px"><div><div style="font-size:.62rem;color:var(--text-muted);text-transform:uppercase">Monthly EMI</div><b>\u20b9'+fmtMoney(oldEmi)+' \u2192 \u20b9'+fmtMoney(newEmi)+'</b> <span style="color:'+deCol+'">('+(de>0?'+':'')+'\u20b9'+fmtMoney(de)+')</span></div><div><div style="font-size:.62rem;color:var(--text-muted);text-transform:uppercase">Interest left</div><b>\u20b9'+fmtMoney(newInt2)+'</b> <span style="color:'+di2Col+'">('+(di2>0?'+':'')+'\u20b9'+fmtMoney(di2)+')</span></div></div>';
+  }
+}
+function saveLoanRate(id){
+  var rate=(document.getElementById('lr_rate').value||'').trim();
+  if(rate===''||isNaN(Number(rate))||Number(rate)<0){toast('Enter a valid rate','error');return}
+  var date=(document.getElementById('lr_date')||{}).value||_localDay();
+  var note=((document.getElementById('lr_note')||{}).value||'').trim();
+  var mode=(document.getElementById('lr_mode')||{}).value||'none';
+  var key=loansKey(currentMember.id);
+  var arr=getLoans(currentMember.id);
+  var found=false,blocked=false,summary='';
+  arr=arr.map(function(x){
+    if(x.id!==id)return x;
+    found=true;
+    var oldEmi=Number(x.emi)||0,oldMl=Number(x.monthsLeft)||0,prinLeft=loanPrincipalLeft(x);
+    var entry={rate:rate,prevRate:(x.rate!=null?x.rate:''),at:date,note:note};
+    var patch={rate:rate};
+    if(mode==='tenure'&&prinLeft>0&&oldEmi>0&&oldMl>0){
+      var nMl=loanMonthsFor(prinLeft,oldEmi,Number(rate));
+      if(!isFinite(nMl)){blocked=true;return x}
+      patch.monthsLeft=String(nMl);
+      entry.prevMonths=oldMl;entry.newMonths=nMl;
+      summary='Tenure adjusted to '+nMl+' mo';
+    }else if(mode==='emi'&&prinLeft>0&&oldMl>0){
+      var nEmi=loanEmiFor(prinLeft,oldMl,Number(rate));
+      patch.emi=String(nEmi);
+      entry.prevEmi=oldEmi;entry.newEmi=nEmi;
+      summary='EMI adjusted to \u20b9'+fmtMoney(nEmi);
+    }
+    patch.rateLog=(x.rateLog||[]).concat([entry]);
+    return Object.assign({},x,patch);
+  });
+  if(blocked){toast('EMI is too low to cover monthly interest — adjust EMI instead','error');return}
+  if(!found){toast('Loan not found','error');return}
+  LS.set(key,arr);modal('confirmModal',false);
+  toast('Rate updated'+(summary?' · '+summary:''),'success');
+  if(activeTab==='loans')renderTab();
+}
+// ===== Prepayment What-If Calculator =====
+function openLoanPrepay(id){
+  var l=getLoans(currentMember.id).find(function(x){return x.id===id});if(!l)return;
+  var prinLeft=loanPrincipalLeft(l),emi=Number(l.emi)||0,ml=Number(l.monthsLeft)||0;
+  if(prinLeft<=0||emi<=0||ml<=0){toast('Add EMI, months left, and rate first','info');return}
+  window._ppLoanId=id;
+  document.getElementById('confirmModalInner').innerHTML=
+    '<h2 style="justify-content:flex-start"><i class="fas fa-bolt" style="color:var(--accent2)"></i> Prepayment Calculator</h2>'+
+    '<div style="text-align:left">'+
+      '<p style="color:var(--text-dim);font-size:.82rem;margin-bottom:12px">'+esc(l.type||'Loan')+' · Principal left <b>\u20b9'+fmtMoney(prinLeft)+'</b> · '+ml+' mo @ '+(l.rate||0)+'%</p>'+
+      '<div class="input-group"><label>Extra lump-sum payment (\u20b9)</label><input type="number" id="pp_amt" inputmode="numeric" min="0" value="100000" oninput="updateLoanPrepay()"></div>'+
+      '<div style="display:flex;gap:6px;flex-wrap:wrap;margin:-8px 0 12px">'+[50000,100000,200000,500000].map(function(v){return'<button type="button" class="btn btn-secondary btn-sm" onclick="document.getElementById(\'pp_amt\').value='+v+';updateLoanPrepay()">+'+fvFmtCompactINR(v).slice(1)+'</button>'}).join('')+'</div>'+
+      '<div id="pp_result" style="padding:13px 14px;border-radius:12px;background:var(--surface-2);border:1px solid var(--glass-border);font-size:.84rem;margin-bottom:12px"></div>'+
+    '</div>'+
+    '<div class="modal-actions"><button class="btn btn-secondary" onclick="modal(\'confirmModal\',false)">Close</button><button class="btn btn-success" id="ppApplyBtn" onclick="applyLoanPrepay(\''+id+'\')"><i class="fas fa-check"></i> Apply to loan</button></div>';
+  document.getElementById('confirmModal').querySelector('.modal').style.maxWidth='460px';
+  modal('confirmModal',true);
+  updateLoanPrepay();
+}
+function updateLoanPrepay(){
+  var box=document.getElementById('pp_result'),btn=document.getElementById('ppApplyBtn');if(!box)return;
+  var l=getLoans(currentMember.id).find(function(x){return x.id===window._ppLoanId});if(!l)return;
+  var extra=Math.max(0,Number(document.getElementById('pp_amt').value)||0);
+  var prinLeft=loanPrincipalLeft(l),emi=Number(l.emi)||0,oldMl=Number(l.monthsLeft)||0,oldInt=loanInterestLeft(l);
+  if(extra<=0){box.innerHTML='<span style="color:var(--text-muted)">Enter an extra payment amount to see savings.</span>';if(btn)btn.disabled=true;return}
+  var newPrin=Math.max(0,prinLeft-extra);
+  var newMl=newPrin<=0?0:loanMonthsFor(newPrin,emi,l.rate);
+  var newInt=newPrin<=0?0:Math.max(0,Math.round(emi*newMl-newPrin));
+  var savedMo=Math.max(0,oldMl-newMl),savedInt=Math.max(0,oldInt-newInt);
+  if(btn)btn.disabled=false;
+  box.innerHTML='<div style="display:grid;grid-template-columns:1fr 1fr;gap:10px">'+
+    '<div><div style="font-size:.64rem;color:var(--text-muted);text-transform:uppercase">Tenure saved</div><div style="font-size:1.15rem;font-weight:800;color:var(--accent2)">'+savedMo+' mo</div><div style="font-size:.72rem;color:var(--text-dim)">'+oldMl+' \u2192 '+newMl+' months</div></div>'+
+    '<div><div style="font-size:.64rem;color:var(--text-muted);text-transform:uppercase">Interest saved</div><div style="font-size:1.15rem;font-weight:800;color:var(--accent2)">\u20b9'+fmtMoney(savedInt)+'</div><div style="font-size:.72rem;color:var(--text-dim)">New balance \u20b9'+fmtMoney(newPrin)+'</div></div>'+
+  '</div>';
+}
+function applyLoanPrepay(id){
+  var extra=Math.max(0,Number((document.getElementById('pp_amt')||{}).value)||0);
+  if(extra<=0)return;
+  var key=loansKey(currentMember.id),arr=getLoans(currentMember.id);
+  arr=arr.map(function(x){
+    if(x.id!==id)return x;
+    var prinLeft=loanPrincipalLeft(x),emi=Number(x.emi)||0;
+    var newPrin=Math.max(0,prinLeft-extra);
+    var newMl=newPrin<=0?0:loanMonthsFor(newPrin,emi,x.rate);
+    var noteLine='Prepaid \u20b9'+fmtMoney(extra)+' on '+fmtDate(_localDay());
+    return Object.assign({},x,{monthsLeft:String(newMl),notes:x.notes?(x.notes+' · '+noteLine):noteLine});
+  });
+  LS.set(key,arr);modal('confirmModal',false);toast('Prepayment applied!','success');if(activeTab==='loans')renderTab();
+}
 function toggleSecret(ic){var p=ic.parentNode;var a=p.querySelector('.sec-val'),b=p.querySelector('.sec-real');var h=b.style.display==='none';b.style.display=h?'inline':'none';a.style.display=h?'none':'inline';ic.className=h?'fas fa-eye-slash':'fas fa-eye';if(h){clearTimeout(ic._t);ic._t=setTimeout(function(){b.style.display='none';a.style.display='inline';ic.className='fas fa-eye'},15000)}}
 function copySecret(ic){var b=ic.parentNode.querySelector('.sec-real');if(b&&navigator.clipboard){navigator.clipboard.writeText(b.textContent);toast('Copied','success')}else{toast('Copy not supported here','info')}}
 function openEmergencyCard(mid){var m=mid?members.find(function(x){return x.id===mid}):currentMember;if(!m){toast('Open a member first','info');return}var ec=LS.get('vault_'+m.id+'_emergency',[]).slice();if(m.emergencyContact)ec.push({name:'Emergency contact',phone:m.emergencyContact});var ins=LS.get('vault_'+m.id+'_insurance',[]);var age=m.dob?calcAge(m.dob):'';var meds=LS.get('meds_'+m.id,[]).filter(function(x){return x.active!==false&&x.retired!==true}).map(function(x){return esc(x.name)+(x.dosage?' ('+esc(x.dosage)+')':'')}).join(', ');function blk(t,v){return v?'<div style="margin-bottom:8px"><div style="font-size:.66rem;text-transform:uppercase;color:var(--text-muted)">'+t+'</div><div style="font-size:.9rem">'+v+'</div></div>':''}var html='<div style="text-align:left"><div style="background:linear-gradient(135deg,var(--danger),#ff6b81);border-radius:14px;padding:16px;color:#fff;margin-bottom:14px"><div style="font-size:.68rem;text-transform:uppercase;letter-spacing:1px;opacity:.92"><i class="fas fa-kit-medical"></i> In Case of Emergency</div><div style="font-size:1.3rem;font-weight:700;margin-top:4px">'+esc(m.name)+'</div><div style="font-size:.82rem;opacity:.95">'+[age?age+' yrs':'',m.gender,m.bloodGroup?'Blood '+m.bloodGroup:''].filter(Boolean).join(' · ')+'</div></div>'+blk('Allergies',esc(m.allergies||''))+blk('Medical conditions',esc(m.medicalConditions||''))+blk('Current medications',meds);if(ec.length){html+='<div style="font-size:.66rem;text-transform:uppercase;color:var(--text-muted);margin:10px 0 4px">Call immediately</div>';ec.forEach(function(c2){if(!c2.phone)return;html+='<a href="tel:'+esc(c2.phone)+'" class="btn btn-success" style="width:100%;justify-content:space-between;margin-bottom:6px"><span><i class="fas fa-phone"></i> '+esc(c2.name||'Contact')+(c2.relationship?' · '+esc(c2.relationship):'')+'</span><span>'+esc(c2.phone)+'</span></a>'})}if(ins.length){html+='<div style="font-size:.66rem;text-transform:uppercase;color:var(--text-muted);margin:10px 0 4px">Insurance</div>';ins.forEach(function(i2){html+='<div class="record-card" style="padding:10px 12px;margin-bottom:6px;font-size:.82rem"><b>'+esc(i2.provider||'Policy')+'</b>'+(i2.policyNo?' · '+esc(i2.policyNo):'')+(i2.phone?'<br><a href="tel:'+esc(i2.phone)+'" style="color:var(--accent2)"><i class="fas fa-phone"></i> '+esc(i2.phone)+'</a>':'')+(i2.expiry?'<br><span style="color:var(--text-dim)">Expires '+relDate(i2.expiry)+'</span>':'')+'</div>'})}html+='</div>';document.getElementById('confirmModalInner').innerHTML='<h2 style="justify-content:flex-start"><i class="fas fa-kit-medical" style="color:var(--danger)"></i> Emergency Card</h2>'+html+'<div class="modal-actions" style="gap:8px;flex-wrap:wrap"><button class="btn btn-secondary" onclick="shareEmergency(\''+m.id+'\')"><i class="fas fa-share-nodes"></i> Share</button><button class="btn btn-secondary" onclick="openWalletCard(\''+m.id+'\')"><i class="fas fa-id-badge"></i> Wallet card</button><button class="btn btn-secondary" onclick="modal(\'confirmModal\',false)">Close</button></div>';document.getElementById('confirmModal').querySelector('.modal').style.maxWidth='460px';modal('confirmModal',true)}
