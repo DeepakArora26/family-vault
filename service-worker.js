@@ -1,20 +1,23 @@
-// FamilyVault service worker — offline app shell + asset + image caching
-const CACHE = 'familyvault-v21';
-const IMG_CACHE = 'familyvault-images-v21';
+// FamilyVault service worker — instant stale-while-revalidate app shell + asset + image caching
+const CACHE = 'familyvault-v23';
+const IMG_CACHE = 'familyvault-images-v23';
 const SHELL = [
   './',
   './index.html',
-  './manifest.webmanifest?v=21',
-  './icon-192.png?v=21',
-  './icon-512.png?v=21',
-  './icon-maskable-512.png?v=21',
-  './icon-180.png?v=21',
-  './favicon.png?v=21'
+  './manifest.webmanifest?v=23',
+  './icon-192.png?v=23',
+  './icon-512.png?v=23',
+  './icon-maskable-512.png?v=23',
+  './icon-180.png?v=23',
+  './favicon.png?v=23'
 ];
 
 self.addEventListener('install', function (e) {
-  self.skipWaiting();
-  e.waitUntil(caches.open(CACHE).then(function (c) { return c.addAll(SHELL).catch(function(){}); }));
+  e.waitUntil(caches.open(CACHE).then(function (c) { return c.addAll(SHELL).catch(function () {}); }));
+});
+
+self.addEventListener('message', function (e) {
+  if (e.data && e.data.type === 'SKIP_WAITING') self.skipWaiting();
 });
 
 self.addEventListener('activate', function (e) {
@@ -39,10 +42,21 @@ self.addEventListener('fetch', function (e) {
     return; // default network handling
   }
 
-  // Navigations: network first, fall back to cached shell (offline launch).
+  // Navigations: stale-while-revalidate for instant launch like a native app.
+  // Serve cached shell immediately while refreshing cache in the background.
   if (req.mode === 'navigate') {
     e.respondWith(
-      fetch(req).catch(function () { return caches.match('./index.html'); })
+      caches.open(CACHE).then(function (cache) {
+        return cache.match('./index.html').then(function (cached) {
+          var net = fetch(req).then(function (resp) {
+            if (resp && resp.ok) {
+              cache.put('./index.html', resp.clone()).catch(function () {});
+            }
+            return resp;
+          }).catch(function () { return cached; });
+          return cached || net;
+        });
+      })
     );
     return;
   }
