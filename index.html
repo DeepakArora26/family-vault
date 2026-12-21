@@ -4,10 +4,10 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
 <title>FamilyVault</title>
-<link rel="manifest" href="manifest.webmanifest?v=27">
+<link rel="manifest" href="manifest.webmanifest?v=28">
 <meta name="theme-color" content="#090b10">
-<link rel="icon" type="image/png" href="favicon.png?v=27">
-<link rel="apple-touch-icon" href="icon-180.png?v=27">
+<link rel="icon" type="image/png" href="favicon.png?v=28">
+<link rel="apple-touch-icon" href="icon-180.png?v=28">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
@@ -687,7 +687,8 @@ const API={
      }
      return result;
    },
-  login(u,p){return this.call('verifyPassword',{username:u,password:p})},
+  login(u,p){return this.call('verifyPassword',null,{username:u,password:p})},
+  loginAndGetAll(u,p){return this.call('loginAndGetAll',null,{username:u,password:p},45000)},
   getAll(){return this.call('getAll')},
   setKey(key,value){return this.call('setKey',null,{key:key,value:value},45000)},
   uploadFile(b){return this.call('uploadFile',null,b,90000)},
@@ -919,10 +920,16 @@ function persistKey(k,v){
   else{p=_persistChain=_persistChain.then(run).finally(function(){_pendingWrites=Math.max(0,_pendingWrites-1)})}
   return p;
 }
+function applyCloudData(data){
+   cache={};
+   // Fast startup: store values as-is (with lightweight "drive:" file refs).
+   // Actual file bytes are fetched lazily, only when a file/image is shown (see resolveDrive / lazy image loader).
+   Object.keys(data||{}).forEach(function(k){var val=data[k];try{val=typeof val==='string'?JSON.parse(val):val}catch(e){}cache[k]=val});
+   var pendingKeys=applyPendingSnapshot();
+   saveSnapshot();
+   if(pendingKeys.length){setSyncStatus(isBrowserOffline()?'offline':'saving');pendingKeys.forEach(function(k){persistKey(k,cache[k])})}
+}
 async function bootstrap(){
-   // Optionally refresh token silently before loading
-   try{if(API.token)await API.refreshToken()}catch(e){}
-
    let res;
    try{res=await API.getAll()}catch(e){res=null}
    if(!res||!res.success){
@@ -930,14 +937,7 @@ async function bootstrap(){
      if(loadSnapshot()){setSyncStatus(syncStateForFailure());return true}
      return false;
    }
-   const data=res.data||{};
-   cache={};
-   // Fast startup: store values as-is (with lightweight "drive:" file refs).
-   // Actual file bytes are fetched lazily, only when a file/image is shown (see resolveDrive / lazy image loader).
-   Object.keys(data).forEach(function(k){var val=data[k];try{val=typeof val==='string'?JSON.parse(val):val}catch(e){}cache[k]=val});
-   var pendingKeys=applyPendingSnapshot();
-   saveSnapshot();
-    if(pendingKeys.length){setSyncStatus(isBrowserOffline()?'offline':'saving');pendingKeys.forEach(function(k){persistKey(k,cache[k])})}
+   applyCloudData(res.data||{});
    return true;
  }
 function setSyncStatus(state){var el=document.getElementById('syncChip');if(!el){el=document.createElement('div');el.id='syncChip';el.className='sync-chip';document.body.appendChild(el)}var map={saving:{t:'Saving…',c:'saving',i:'fa-cloud-arrow-up'},saved:{t:'Saved',c:'saved',i:'fa-circle-check'},offline:{t:'Offline',c:'offline',i:'fa-triangle-exclamation'},error:{t:'Sync error',c:'offline',i:'fa-triangle-exclamation'}};var m=map[state]||map.saved;el.className='sync-chip show '+m.c;el.innerHTML='<i class="fas '+m.i+'"></i> '+m.t;clearTimeout(el._t);if(state==='saved'){el._t=setTimeout(function(){el.classList.remove('show')},1600)}}
@@ -1029,19 +1029,41 @@ function handleLogin(){
     else{errEl.querySelector('span').textContent='User not found. Ask admin to add you.';errEl.style.display='block'}
     return;
   }
-  // Google mode: authenticate against the sheet, then load the vault
+  // Google mode: authenticate + fetch vault in one round trip (falls back if backend isn't redeployed yet)
   errEl.style.display='none';
   var btn=document.querySelector('.login-card .btn-primary');var orig=btn.innerHTML;
-  btn.innerHTML='<div class="spinner" style="width:18px;height:18px;border-width:2px;margin:0 auto"></div>';btn.disabled=true;
-  API.login(user,pw).then(async function(res){
+  var setBtn=function(lbl){btn.innerHTML='<span class="spinner" style="width:16px;height:16px;border-width:2px;display:inline-block;vertical-align:middle;margin-right:8px"></span>'+lbl};
+  setBtn('Signing in…');btn.disabled=true;
+  var prevUser=localStorage.getItem('fv_user')||'';
+  API.loginAndGetAll(user,pw).then(async function(res){
+    // Fallback if Apps Script hasn't been redeployed with loginAndGetAll yet
+    if(res&&!res.valid&&res.error&&/unknown action/i.test(res.error)){
+      res=await API.login(user,pw);
+    }
     if(!res){btn.innerHTML=orig;btn.disabled=false;errEl.querySelector('span').textContent='Network error. Try again.';errEl.style.display='block';return}
     if(res.valid){
+      var sameUser=prevUser&&prevUser.toLowerCase()===String(res.username||'').toLowerCase();
+      if(!sameUser){['fv_snapshot','fv_pending_keys'].forEach(function(k){localStorage.removeItem(k)});cache={}}
       API.setToken(res.token);localStorage.setItem('fv_auth','1');localStorage.setItem('fv_user',res.username);
-      btn.innerHTML='<div class="spinner" style="width:18px;height:18px;border-width:2px;margin:0 auto"></div>';
-      await bootstrap();
-      btn.innerHTML=orig;btn.disabled=false;
-      toast(res.created?'Vault created! You are admin.':'Welcome, '+res.username+'!','success');
-      showDashboard();
+      localStorage.setItem('fv_token_refresh',String(Date.now()));
+      if(res.data&&typeof res.data==='object'){
+        applyCloudData(res.data);
+        btn.innerHTML=orig;btn.disabled=false;
+        toast(res.created?'Vault created! You are admin.':'Welcome, '+res.username+'!','success');
+        showDashboard();
+      }else if(sameUser&&loadSnapshot()){
+        btn.innerHTML=orig;btn.disabled=false;
+        toast('Welcome, '+res.username+'!','success');
+        showDashboard();
+        setSyncStatus('saving');
+        bootstrap().then(function(ok){if(ok){setSyncStatus('saved');members=LS.get('members',[]);if(document.getElementById('dashboardPage').classList.contains('active')){renderMembers(members);updateStats();checkAlerts()}}}).catch(function(){setSyncStatus(syncStateForFailure())});
+      }else{
+        setBtn('Loading vault…');
+        await bootstrap();
+        btn.innerHTML=orig;btn.disabled=false;
+        toast(res.created?'Vault created! You are admin.':'Welcome, '+res.username+'!','success');
+        showDashboard();
+      }
     }else{
       btn.innerHTML=orig;btn.disabled=false;errEl.querySelector('span').textContent=res.error||'Invalid credentials.';errEl.style.display='block';
     }
