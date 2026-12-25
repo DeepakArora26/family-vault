@@ -1,5 +1,5 @@
 // FamilyVault service worker — instant stale-while-revalidate app shell + asset + image caching
-const CACHE = 'familyvault-v39';
+const CACHE = 'familyvault-v40';
 const IMG_CACHE = 'familyvault-images-v35';
 const SHELL = [
   './',
