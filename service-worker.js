@@ -1,15 +1,16 @@
-// FamilyVault service worker — instant stale-while-revalidate app shell + asset + image caching
-const CACHE = 'familyvault-v44';
+// Homekeep service worker — instant stale-while-revalidate app shell + asset + image caching
+const CACHE = 'homekeep-v46';
 const IMG_CACHE = 'familyvault-images-v35';
 const SHELL = [
   './',
   './index.html',
-  './manifest.webmanifest?v=35',
-  './icon-192.png?v=35',
-  './icon-512.png?v=35',
-  './icon-maskable-512.png?v=35',
-  './icon-180.png?v=35',
-  './favicon.png?v=35',
+  './manifest.webmanifest?v=46',
+  './icon-192.png?v=46',
+  './icon-512.png?v=46',
+  './icon-maskable-512.png?v=46',
+  './icon-180.png?v=46',
+  './favicon.png?v=46',
+  './assets/homekeep-logo.svg',
   './assets/hero-family.jpg',
   './assets/avatar-boy.jpg',
   './assets/avatar-girl.jpg',
