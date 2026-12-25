@@ -1,5 +1,5 @@
 // Homekeep service worker — instant stale-while-revalidate app shell + asset + image caching
-const CACHE = 'homekeep-v52';
+const CACHE = 'homekeep-v54';
 const IMG_CACHE = 'familyvault-images-v35';
 const SHELL = [
   './',
