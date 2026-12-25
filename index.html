@@ -874,12 +874,13 @@ body.light .fv-hero-x{background:rgba(255,255,255,.85);color:#475569}
   .fv-hero-txt h1{font-size:.88rem;line-height:1.2}
   .fv-hero-txt p{font-size:.69rem;margin-top:2px;line-height:1.28}
   .fv-hero-x{top:7px;right:7px;width:22px;height:22px}
-  /* Compact 1-row 4-column stats strip (~56px instead of 160px!) */
-  #dashboardPage .stats-bar{display:grid!important;grid-template-columns:repeat(4,1fr)!important;gap:7px!important;margin-bottom:14px!important}
-  #dashboardPage .stat-card{flex-direction:column!important;align-items:center!important;justify-content:center!important;text-align:center!important;padding:9px 5px!important;gap:1px!important}
-  #dashboardPage .stat-icon{display:none!important}
-  #dashboardPage .stat-card h3{font-size:1.05rem!important;line-height:1.15!important}
-  #dashboardPage .stat-card p{font-size:.61rem!important;white-space:nowrap}
+  /* Crisp 2x2 mobile KPI cards with colorful icons (matches laptop style!) */
+  #dashboardPage .stats-bar{display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:9px!important;margin:0 0 16px!important}
+  #dashboardPage .stat-card{flex-direction:row!important;align-items:center!important;justify-content:flex-start!important;text-align:left!important;padding:11px 12px!important;gap:10px!important;min-width:0!important}
+  #dashboardPage .stat-icon{display:flex!important;width:34px!important;height:34px!important;border-radius:10px!important;font-size:.86rem!important;flex-shrink:0!important}
+  #dashboardPage .stat-info{min-width:0}
+  #dashboardPage .stat-card h3{font-size:1.18rem!important;line-height:1.1!important}
+  #dashboardPage .stat-card p{font-size:.69rem!important;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
   #dashboardPage .stat-card.fv-has-alert{border-color:rgba(var(--danger-rgb),.42)!important;background:rgba(var(--danger-rgb),.09)!important}
   #dashboardPage .stat-card.fv-has-alert h3{color:var(--danger)!important}
   /* Horizontal swipeable Family Circle avatar strip */
